@@ -4,6 +4,11 @@
 
 ## [未發布]
 
+`APP_VERSION`: `v2-20261124-master-autolink-pick` · 分支 `v2/portfolio`
+
+### 變更
+- **Master 自動配對預覽**：可配對表加勾選；取消勾選的報價不會在「寫入資料庫」時配對。
+
 `APP_VERSION`: `v2-20261124-nav-history` · 分支 `v2/portfolio`
 
 ### 變更

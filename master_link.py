@@ -166,7 +166,25 @@ REASON_LABELS = {
 }
 
 
-def auto_link_quotations(conn, *, source_year=None, dry_run=True, limit=5000):
+def _normalize_exclude_qnos(raw):
+    if not raw:
+        return set()
+    out = set()
+    for x in raw:
+        s = (x or '').strip().upper()
+        if s:
+            out.add(s)
+    return out
+
+
+def auto_link_quotations(
+    conn,
+    *,
+    source_year=None,
+    dry_run=True,
+    limit=5000,
+    exclude_quotation_nos=None,
+):
     sql = """
         SELECT id, quotation_no, project_id, site_name, source_year
         FROM quotation_registry
@@ -190,6 +208,8 @@ def auto_link_quotations(conn, *, source_year=None, dry_run=True, limit=5000):
     matched = []
     skipped = []
     linked = 0
+    excluded_user = 0
+    exclude_q = _normalize_exclude_qnos(exclude_quotation_nos)
 
     for row in rows:
         qno = row['quotation_no']
@@ -220,6 +240,9 @@ def auto_link_quotations(conn, *, source_year=None, dry_run=True, limit=5000):
                 'reason': reason,
                 'reason_label': REASON_LABELS.get(reason, reason),
             }
+            if not dry_run and qno.strip().upper() in exclude_q:
+                excluded_user += 1
+                continue
             matched.append(item)
             if not dry_run:
                 from database import link_quotation_to_project
@@ -242,6 +265,7 @@ def auto_link_quotations(conn, *, source_year=None, dry_run=True, limit=5000):
         'matched_count': len(matched),
         'skipped_count': len(skipped),
         'linked': linked if not dry_run else 0,
+        'excluded_by_user': excluded_user if not dry_run else 0,
         'matched': matched,
         'skipped': skipped,
         'matched_sample': matched[:30],

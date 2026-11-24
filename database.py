@@ -7338,11 +7338,16 @@ def preview_auto_link_quotations(source_year=None):
         conn.close()
 
 
-def run_auto_link_quotations(source_year=None):
+def run_auto_link_quotations(source_year=None, exclude_quotation_nos=None):
     conn = get_conn()
     try:
         from master_link import auto_link_quotations
-        return auto_link_quotations(conn, source_year=source_year, dry_run=False)
+        return auto_link_quotations(
+            conn,
+            source_year=source_year,
+            dry_run=False,
+            exclude_quotation_nos=exclude_quotation_nos,
+        )
     finally:
         conn.close()
 

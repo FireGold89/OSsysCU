@@ -3134,7 +3134,13 @@ def master_auto_link_run():
             return resp(error='year 格式不正確', status=400)
     else:
         year = None
-    result = db.run_auto_link_quotations(source_year=year)
+    exclude = data.get('exclude_quotation_nos') or data.get('exclude') or []
+    if not isinstance(exclude, list):
+        exclude = []
+    result = db.run_auto_link_quotations(
+        source_year=year,
+        exclude_quotation_nos=exclude,
+    )
     try:
         audit_events.audit_master_auto_link(result)
     except Exception:

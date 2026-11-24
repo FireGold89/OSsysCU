@@ -576,10 +576,14 @@ const MasterList = {
     if (!rows.length) {
       tableEl.innerHTML = '<p class="form-hint" style="padding:12px">找不到可自動配對的項目。</p>';
     } else {
-      tableEl.innerHTML = `<div class="form-hint" style="margin-bottom:8px">可配對 ${data.matched_count ?? rows.length} 筆（預覽，尚未寫入）</div>
+      this._initAutoLinkSelection(rows);
+      tableEl.innerHTML = `<div class="form-hint" style="margin-bottom:8px">可配對 ${data.matched_count ?? rows.length} 筆（預覽，尚未寫入）· 取消勾選則<strong>不會</strong>寫入該筆</div>
       <div class="table-wrap" style="max-height:320px;overflow:auto"><table class="master-preview-table"><thead><tr>
+        <th style="width:36px"><input type="checkbox" checked title="全選／全不選" onchange="MasterList.toggleAutoLinkAll(this.checked)"></th>
         <th>報價編號</th><th>屋苑</th><th>配對項目</th><th>比對方式</th>
       </tr></thead><tbody>${rows.map(r => `<tr>
+        <td><input type="checkbox" class="master-auto-link-chk" checked data-qno="${escHtml(r.quotation_no)}"
+          onchange="MasterList.onAutoLinkChkChange(this)"></td>
         <td>${escHtml(r.quotation_no)}</td>
         <td>${escHtml(r.site_name || '—')}</td>
         <td>${escHtml(r.project_code || '—')} — ${escHtml(r.project_name || '—')}</td>
@@ -614,11 +618,53 @@ const MasterList = {
     }
     const exportBtn = document.getElementById('masterAutoLinkExportBtn');
     if (exportBtn) exportBtn.disabled = !(rows.length || skipped.length);
+    this._syncAutoLinkWriteBtn();
+  },
+
+  _initAutoLinkSelection(rows) {
+    this._autoLinkSelected = new Set((rows || []).map((r) => r.quotation_no));
+  },
+
+  onAutoLinkChkChange(el) {
+    const qno = el?.dataset?.qno;
+    if (!qno || !this._autoLinkSelected) return;
+    if (el.checked) this._autoLinkSelected.add(qno);
+    else this._autoLinkSelected.delete(qno);
+    this._syncAutoLinkWriteBtn();
+  },
+
+  toggleAutoLinkAll(checked) {
+    const data = this._autoLinkPreview;
+    if (!data) return;
+    const rows = (data.matched && data.matched.length)
+      ? data.matched
+      : (data.matched_sample || []);
+    this._autoLinkSelected = checked
+      ? new Set(rows.map((r) => r.quotation_no))
+      : new Set();
+    document.querySelectorAll('.master-auto-link-chk').forEach((el) => {
+      el.checked = checked;
+    });
+    this._syncAutoLinkWriteBtn();
+  },
+
+  _autoLinkSelectedCount() {
+    return this._autoLinkSelected ? this._autoLinkSelected.size : 0;
+  },
+
+  _syncAutoLinkWriteBtn() {
+    const data = this._autoLinkPreview;
+    const total = data?.matched_count ?? 0;
+    const n = this._autoLinkSelectedCount();
     const btn = document.getElementById('masterAutoLinkConfirmBtn');
-    btn.disabled = !(data.matched_count > 0);
-    btn.textContent = data.matched_count > 0
-      ? `寫入資料庫（${data.matched_count} 筆）`
-      : '無可配對項目';
+    if (!btn) return;
+    if (total <= 0) {
+      btn.disabled = true;
+      btn.textContent = '無可配對項目';
+      return;
+    }
+    btn.disabled = n <= 0;
+    btn.textContent = n > 0 ? `寫入資料庫（${n} 筆）` : '請勾選要寫入的列';
   },
 
   exportAutoLinkPreview() {
@@ -655,21 +701,40 @@ const MasterList = {
   closeAutoLinkModal() {
     document.getElementById('masterAutoLinkModal').classList.remove('open');
     this._autoLinkPreview = null;
+    this._autoLinkSelected = null;
+  },
+
+  _autoLinkExcludeList() {
+    const preview = this._autoLinkPreview;
+    if (!preview) return [];
+    const rows = (preview.matched && preview.matched.length)
+      ? preview.matched
+      : (preview.matched_sample || []);
+    const sel = this._autoLinkSelected || new Set();
+    return rows.map((r) => r.quotation_no).filter((q) => q && !sel.has(q));
   },
 
   async confirmAutoLink() {
     const preview = this._autoLinkPreview;
-    if (!preview?.matched_count) {
+    const writeN = this._autoLinkSelectedCount();
+    if (!preview?.matched_count || writeN <= 0) {
       toast('沒有可配對的項目', 'warning');
       return;
     }
-    if (!confirm(`確定將 ${preview.matched_count} 筆 Master List 寫入配對？（請先核對預覽表）`)) return;
+    const exclude = this._autoLinkExcludeList();
+    const exMsg = exclude.length
+      ? `（略過未勾選 ${exclude.length} 筆：${exclude.slice(0, 4).join('、')}${exclude.length > 4 ? '…' : ''}）`
+      : '';
+    if (!confirm(`確定將 ${writeN} 筆 Master List 寫入配對？${exMsg}`)) return;
     const btn = document.getElementById('masterAutoLinkConfirmBtn');
     btn.disabled = true;
     btn.textContent = '配對中…';
     try {
       const year = this._autoLinkYearParam();
-      const result = await api('POST', '/master/auto-link', { year });
+      const result = await api('POST', '/master/auto-link', {
+        year,
+        exclude_quotation_nos: exclude,
+      });
       toast(`已配對 ${result.linked || 0} 筆`, 'success');
       this.closeAutoLinkModal();
       await this.load();
@@ -677,7 +742,7 @@ const MasterList = {
     } catch (e) {
       toast(e?.message || '配對失敗', 'error');
       btn.disabled = false;
-      btn.textContent = `寫入資料庫（${preview.matched_count} 筆）`;
+      this._syncAutoLinkWriteBtn();
     }
   },
 
