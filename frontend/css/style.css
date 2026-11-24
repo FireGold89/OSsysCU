@@ -660,6 +660,26 @@ html.sidebar-collapsed .sidebar-toggle-btn {
 .topbar-left {
   display: flex; align-items: center; gap: 12px;
 }
+.topbar-back-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.topbar-back-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--primary);
+}
+.topbar-back-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .topbar-title {
   font-size: 16px; font-weight: 700;
   color: var(--text-primary);

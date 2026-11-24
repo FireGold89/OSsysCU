@@ -2226,6 +2226,74 @@ const App = {
   PROJECT_ID_STORAGE_KEY: 'qs_project_id',
   AUTO_RESTORE_STORAGE_KEY: 'qs_auto_restore_project',
   APP_BUILD_STORAGE_KEY: 'qs_app_build',
+  _suppressNavHistory: false,
+  _navDepth: 1,
+
+  _pageIdValid(page) {
+    return !!(page && document.getElementById(`page-${page}`));
+  },
+
+  _historyOptions(options) {
+    if (!options || typeof options !== 'object') return null;
+    const o = {};
+    if (options.tab) o.tab = options.tab;
+    if (options.openPaymentId != null) o.openPaymentId = options.openPaymentId;
+    if (options.openScId != null) o.openScId = options.openScId;
+    if (options.matrixFocus) o.matrixFocus = options.matrixFocus;
+    if (options.scr && typeof options.scr === 'object') o.scr = { ...options.scr };
+    if (options.skipLoad) o.skipLoad = true;
+    return Object.keys(o).length ? o : null;
+  },
+
+  _navUrlHash(page) {
+    return `${window.location.pathname}${window.location.search}#${page}`;
+  },
+
+  _syncNavBackBtn() {
+    const btn = document.getElementById('navBackBtn');
+    if (!btn) return;
+    const show = this._navDepth > 1;
+    btn.hidden = !show;
+    btn.disabled = !show;
+  },
+
+  navBack() {
+    if (this._navDepth > 1) window.history.back();
+  },
+
+  _initNavHistory() {
+    window.addEventListener('popstate', (ev) => {
+      const st = ev.state;
+      this._navDepth = Math.max(1, this._navDepth - 1);
+      this._syncNavBackBtn();
+      let page = st?.ossyscuPage;
+      let opts = st?.ossyscuOptions || null;
+      if (!page) {
+        const h = (window.location.hash || '').replace(/^#/, '').trim();
+        if (this._pageIdValid(h)) page = h;
+      }
+      if (!page || !this._pageIdValid(page)) return;
+      this._suppressNavHistory = true;
+      try {
+        const navOpts = { ...(opts || {}), skipHistory: true };
+        this.navigate(page, navOpts);
+      } finally {
+        this._suppressNavHistory = false;
+      }
+    });
+    document.getElementById('navBackBtn')?.addEventListener('click', () => this.navBack());
+  },
+
+  _seedNavHistory(page, options) {
+    const histOpts = this._historyOptions(options);
+    history.replaceState(
+      { ossyscuPage: page, ossyscuOptions: histOpts },
+      '',
+      this._navUrlHash(page),
+    );
+    this._navDepth = 1;
+    this._syncNavBackBtn();
+  },
 
   shouldAutoRestoreProject() {
     return localStorage.getItem(this.AUTO_RESTORE_STORAGE_KEY) === '1';
@@ -2416,7 +2484,11 @@ const App = {
       this.selectProject(e.target.value, { force: true });
     });
     this._updateProjectSettlementNav();
-    this.navigate('dashboard', { skipLoad: true });
+    this._initNavHistory();
+    const hashPage = (window.location.hash || '').replace(/^#/, '').trim();
+    const startPage = this._pageIdValid(hashPage) ? hashPage : 'dashboard';
+    this.navigate(startPage, { skipLoad: true, skipHistory: true });
+    this._seedNavHistory(startPage, { skipLoad: true });
     if (this.shouldAutoRestoreProject()) {
       const initialId = this._savedProjectIdForRestore();
       if (initialId) void this._restoreInitialProject(initialId);
@@ -2726,6 +2798,7 @@ const App = {
   },
 
   navigate(page, options = null) {
+    const skipHistory = options?.skipHistory === true;
     Sidebar.closeMobile();
     if (page === 'settings' && Auth.authRequired && !Auth.isAdmin()) {
       toast('需要管理員權限', 'warning');
@@ -2815,6 +2888,19 @@ const App = {
     else if (page === 'portfolio-fac') PortfolioFac.load();
     else if (page === 'portfolio-progress') PortfolioProgress.load();
     else if (page === 'eng-intake') EngIntake.load();
+
+    if (!skipHistory && !this._suppressNavHistory && page && this._pageIdValid(page)) {
+      const histOpts = this._historyOptions(options);
+      try {
+        history.pushState(
+          { ossyscuPage: page, ossyscuOptions: histOpts },
+          '',
+          this._navUrlHash(page),
+        );
+        this._navDepth += 1;
+        this._syncNavBackBtn();
+      } catch (_) { /* private mode */ }
+    }
   },
 
   quickAddPayment() {
