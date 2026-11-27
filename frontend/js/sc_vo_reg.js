@@ -8,6 +8,7 @@ const ScVoReg = {
   templates: [],
   _refManual: false,
   _modalScope: 'subcontractor',
+  _pendingFilterSc: null,
 
   async ensureTemplates() {
     if (this.templates.length) return;
@@ -38,6 +39,11 @@ const ScVoReg = {
   async load() {
     const p = App.currentProject;
     if (!p) { this.renderEmpty(); return; }
+    if (this._pendingFilterSc) {
+      const el = document.getElementById('svrFilterSc');
+      if (el) el.value = this._pendingFilterSc;
+      this._pendingFilterSc = null;
+    }
     await this.ensureTemplates();
     this.renderQuickAdd();
     const scNo = document.getElementById('svrFilterSc')?.value || '';

@@ -847,6 +847,64 @@ function updateDashIpTotals(ip) {
   }
 }
 
+const ContractCalcNav = {
+  openMsC(msNo) {
+    const ms = (msNo || '').trim();
+    if (!ms) return;
+    if (!App.currentProject?.id) {
+      toast('請先選擇項目', 'warning');
+      return;
+    }
+    App.navigate('sc-contract-registry', { scr: { q: ms, clearYear: true } });
+  },
+
+  openPayments(scNo) {
+    const sc = (scNo || '').trim();
+    if (!sc) return;
+    if (!App.currentProject?.id) {
+      toast('請先選擇項目', 'warning');
+      return;
+    }
+    Payments._pendingFilterScNo = sc;
+    Payments._pendingTab = 'records';
+    App.navigate('payments', { tab: 'records' });
+  },
+
+  openVo(scNo) {
+    const sc = (scNo || '').trim();
+    if (!sc) return;
+    if (!App.currentProject?.id) {
+      toast('請先選擇項目', 'warning');
+      return;
+    }
+    ScVoReg._pendingFilterSc = sc;
+    App.navigate('sc-vo-reg');
+  },
+
+  msLinkHtml(msNo) {
+    const ms = (msNo || '').trim();
+    if (!ms) return '';
+    const arg = JSON.stringify(ms);
+    return `<button type="button" class="calc-nav-link calc-ms-no" title="分判合約編號登記" onclick="ContractCalcNav.openMsC(${arg})">${escHtml(ms)}</button>`;
+  },
+
+  scHeadHtml(seq, label, scNo) {
+    const sc = (scNo || '').trim();
+    const title = escHtml(label || '—');
+    if (!sc) return `<strong>(${seq}) ${title}</strong>`;
+    const arg = JSON.stringify(sc);
+    return `<strong class="calc-sc-head">(${seq}) <button type="button" class="calc-nav-link" title="分判付款登記" onclick="ContractCalcNav.openPayments(${arg})">${title}</button></strong>`;
+  },
+
+  voLabelHtml(label, scNo) {
+    const text = escHtml(label || 'VO');
+    const sc = (scNo || '').trim();
+    if (!sc) return text;
+    const arg = JSON.stringify(sc);
+    return `<button type="button" class="calc-nav-link calc-vo-link" title="變更及扣款登記" onclick="ContractCalcNav.openVo(${arg})">${text}</button>`;
+  },
+};
+
 function _calcDetailLine(label, amount, opts = {}) {
   const muted = opts.muted !== false;
   let amt = '';
@@ -857,7 +915,8 @@ function _calcDetailLine(label, amount, opts = {}) {
   } else if (amount != null && amount !== '') {
     amt = `<span class="calc-inline-amt ${muted ? 'calc-inline-amt-muted' : ''}">${fmtAcct(amount)}</span>`;
   }
-  return `<div class="calc-detail-line ${opts.vo ? 'calc-vo-line' : ''}"><span class="calc-detail-text">${label}</span>${amt}</div>`;
+  const text = opts.rawHtml ? label : escHtml(label);
+  return `<div class="calc-detail-line ${opts.vo ? 'calc-vo-line' : ''}"><span class="calc-detail-text">${text}</span>${amt}</div>`;
 }
 
 function contractCalcTableHtml(calc) {
@@ -879,18 +938,21 @@ function contractCalcTableHtml(calc) {
   let subDetail = '';
   if (groups.length) {
     const detailBlocks = groups.map((g) => {
-      const ms = g.sub_contract_no
-        ? `<span class="calc-ms-no">${escHtml(g.sub_contract_no)}</span>`
-        : '';
-      const headLabel = `<strong>(${g.seq}) ${escHtml(g.label || '—')}</strong> ${ms}`;
+      const ms = g.sub_contract_no ? ContractCalcNav.msLinkHtml(g.sub_contract_no) : '';
+      const headLabel = `${ContractCalcNav.scHeadHtml(g.seq, g.label, g.sc_no)} ${ms}`;
       const headAmt = (g.vo_lines || []).length ? g.base_amount : g.amount;
       let block = _calcDetailLine(headLabel, headAmt, {
         muted: false,
         vo: false,
+        rawHtml: true,
         margin_note: g.margin_note && !headAmt ? g.margin_note : null,
       });
       (g.vo_lines || []).forEach((vo) => {
-        block += _calcDetailLine(escHtml(vo.label || 'VO'), vo.amount || 0, { vo: true });
+        block += _calcDetailLine(
+          ContractCalcNav.voLabelHtml(vo.label, vo.sc_no || g.sc_no),
+          vo.amount || 0,
+          { vo: true, rawHtml: true },
+        );
       });
       return block;
     }).join('');
@@ -905,10 +967,18 @@ function contractCalcTableHtml(calc) {
     const lines = calc.subcontract_lines || [];
     if (lines.length) {
       const detailBlocks = lines.map((ln) => {
-        const prefix = ln.kind === 'vo' ? '' : `(${ln.seq}) `;
-        return _calcDetailLine(`${prefix}${escHtml(ln.label || '—')}`, ln.amount, {
-          vo: ln.kind === 'vo',
-          margin_note: ln.kind === 'sc' ? ln.margin_note : null,
+        if (ln.kind === 'vo') {
+          return _calcDetailLine(
+            ContractCalcNav.voLabelHtml(ln.label, ln.sc_no),
+            ln.amount,
+            { vo: true, rawHtml: true },
+          );
+        }
+        const ms = ln.sub_contract_no ? ` ${ContractCalcNav.msLinkHtml(ln.sub_contract_no)}` : '';
+        const head = `${ContractCalcNav.scHeadHtml(ln.seq, ln.label, ln.sc_no)}${ms}`;
+        return _calcDetailLine(head, ln.amount, {
+          margin_note: ln.margin_note,
+          rawHtml: true,
         });
       }).join('');
       subDetail = `
@@ -2864,9 +2934,20 @@ const App = {
       if (options?.tab) Payments._pendingTab = options.tab;
       if (options?.openPaymentId) Payments._pendingOpenPaymentId = options.openPaymentId;
       if (options?.openScId) Payments._pendingOpenScId = options.openScId;
+      if (options?.filterScNo) Payments._pendingFilterScNo = options.filterScNo;
+      Payments.populateScFilter();
       Payments.load();
     }
-    else if (page === 'sc-vo-reg') { ScVoReg.populateScFilter(); ScVoReg.load(); }
+    else if (page === 'sc-vo-reg') {
+      if (options?.filterScNo) ScVoReg._pendingFilterSc = options.filterScNo;
+      ScVoReg.populateScFilter();
+      const svrSel = document.getElementById('svrFilterSc');
+      if (ScVoReg._pendingFilterSc && svrSel) {
+        svrSel.value = ScVoReg._pendingFilterSc;
+        ScVoReg._pendingFilterSc = null;
+      }
+      ScVoReg.load();
+    }
     else if (page === 'main-con-fac') MainConFac.load();
     else if (page === 'sc-fac') ScFac.load();
     else if (page === 'ip-period') {

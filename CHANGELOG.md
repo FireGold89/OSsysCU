@@ -4,6 +4,11 @@
 
 ## [未發布]
 
+`APP_VERSION`: `v2-20261127-calc-sub-links` · 分支 `v2/portfolio`
+
+### 變更
+- **合約金額結算 B 項**：分判主行 → 分判付款登記；MS/C → 分判合約編號；VO 行 → 變更及扣款登記（須有判項 SC）。
+
 `APP_VERSION`: `v2-20261124-master-autolink-pick` · 分支 `v2/portfolio`
 
 ### 變更

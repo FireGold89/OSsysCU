@@ -17,6 +17,7 @@ const Payments = {
   _pendingTab: null,
   _pendingOpenPaymentId: null,
   _pendingOpenScId: null,
+  _pendingFilterScNo: null,
 
   _isRevoked(r) {
     return !!(r && r.revoked_at);
@@ -130,6 +131,11 @@ const Payments = {
     const p = App.currentProject;
     if (!p) { this.renderEmpty(); return; }
     const projectId = p.id;
+    if (this._pendingFilterScNo) {
+      const el = document.getElementById('payFilterSc');
+      if (el) el.value = this._pendingFilterScNo;
+      this._pendingFilterScNo = null;
+    }
 
     const filters = {
       sc_no: document.getElementById('payFilterSc').value || undefined,

@@ -6868,6 +6868,7 @@ def build_contract_calc(conn, project_id, proj):
                 'ref_no': ref,
                 'label': label,
                 'amount': float(v.get('amount') or 0),
+                'sc_no': sc_no,
             })
         vo_sum = sum(x['amount'] for x in vo_lines)
         ded_sum = sum(float(v.get('amount') or 0) for v in deds)
@@ -6928,6 +6929,7 @@ def build_contract_calc(conn, project_id, proj):
             'seq': g['seq'],
             'label': g['label'],
             'sub_contract_no': g.get('sub_contract_no') or '',
+            'sc_no': g.get('sc_no') or '',
             'amount': g['amount'],
             'kind': 'sc',
             'margin_note': g.get('margin_note'),
@@ -6936,6 +6938,8 @@ def build_contract_calc(conn, project_id, proj):
             subcontract_lines.append({
                 'seq': g['seq'],
                 'label': vo['label'],
+                'sub_contract_no': g.get('sub_contract_no') or '',
+                'sc_no': vo.get('sc_no') or g.get('sc_no') or '',
                 'amount': vo['amount'],
                 'kind': 'vo',
             })
