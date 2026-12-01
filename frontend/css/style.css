@@ -5881,12 +5881,27 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   margin-bottom: 12px;
 }
 .iso-display-toolbar .iso-view-tabs { margin-bottom: 0; }
-.iso-display-toolbar #isoCardViewBtn.active {
-  border-color: var(--accent-border);
-  color: var(--accent-light);
-  background: var(--accent-glow);
-}
 .iso-card-panels { margin-bottom: 8px; }
+.settings-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0 0 16px;
+  cursor: pointer;
+}
+.settings-check-row input[type="checkbox"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.settings-check-desc {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
 .iso-view-tabs { margin-bottom: 12px; }
 .iso-main-subtabs { margin-bottom: 14px; }
 .iso-main-meta {

@@ -4,6 +4,11 @@
 
 ## [未發布]
 
+`APP_VERSION`: `v2-20261201-iso-cards-setting` · 分支 `v2/portfolio`
+
+### 變更
+- **ISO 文件**：卡片槽位自頁面移除；僅寬表格。管理員於「系統設定 → 界面與功能」開啟後方顯示卡片（伺服器 `iso_card_slots_enabled`）。
+
 `APP_VERSION`: `v2-20261201-iso-matrix-default` · 分支 `v2/portfolio`
 
 ### 變更

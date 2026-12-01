@@ -3279,6 +3279,8 @@ const Settings = {
       document.getElementById('settingQuarkApiKey').value = data.quark_api_key || '';
       document.getElementById('settingOcrMode').value = data.ocr_mode || 'auto';
       document.getElementById('settingCompany').value = data.company_name || '';
+      const isoCard = document.getElementById('settingIsoCardSlots');
+      if (isoCard) isoCard.checked = !!data.iso_card_slots_enabled;
     }
     await this.loadDocLibrary();
     await this.loadDbStatus();
@@ -3314,8 +3316,12 @@ const Settings = {
       quark_api_key: document.getElementById('settingQuarkApiKey').value.trim(),
       ocr_mode: document.getElementById('settingOcrMode').value,
       company_name: document.getElementById('settingCompany').value,
+      iso_card_slots_enabled: document.getElementById('settingIsoCardSlots')?.checked ? '1' : '0',
     });
     toast('設定已儲存', 'success');
+    if (typeof IsoDocs !== 'undefined' && App.currentPage === 'iso-docs') {
+      void IsoDocs.load();
+    }
   },
 
   async loadDocLibrary() {

@@ -14,7 +14,6 @@ const IsoDocs = {
   _view: 'main',
   _mainSubTab: 'contract',
   _cardView: false,
-  CARD_VIEW_KEY: 'iso_docs_card_view',
   _dragBound: false,
   _lastMissingItems: [],
 
@@ -216,40 +215,18 @@ const IsoDocs = {
       .map(c => this._mainColTier(c, amount));
   },
 
-  _readCardViewPref() {
-    try {
-      return localStorage.getItem(this.CARD_VIEW_KEY) === '1';
-    } catch (e) {
-      return false;
-    }
-  },
-
-  toggleCardView() {
-    this._cardView = !this._cardView;
-    try {
-      localStorage.setItem(this.CARD_VIEW_KEY, this._cardView ? '1' : '0');
-    } catch (e) { /* ignore */ }
-    this.syncLayoutUi();
-    this._refreshIsoHint();
-  },
-
   syncLayoutUi() {
     const cardView = !!this._cardView;
     const panels = document.getElementById('isoCardPanels');
     const details = document.getElementById('isoTableFallback');
-    const tabs = document.getElementById('isoViewTabs');
+    const toolbar = document.getElementById('isoDisplayToolbar');
     if (panels) panels.hidden = !cardView;
-    if (tabs) tabs.hidden = !cardView;
+    if (toolbar) toolbar.hidden = !cardView;
     if (details) {
       details.classList.toggle('iso-matrix-only', !cardView);
       if (!cardView) {
         details.open = true;
       }
-    }
-    const btn = document.getElementById('isoCardViewBtn');
-    if (btn) {
-      btn.textContent = cardView ? '隱藏卡片槽位' : '顯示卡片槽位（拖放）';
-      btn.classList.toggle('active', cardView);
     }
     if (cardView) {
       this.setView(this._view);
@@ -612,13 +589,13 @@ const IsoDocs = {
 
     const seq = ++this._loadSeq;
 
-    if (this._globalDocUrl === undefined) {
-      try {
-        const s = await api('GET', '/app-config', null, { silent: true });
-        this._globalDocUrl = (s?.doc_library_url || '').trim() || null;
-      } catch {
-        this._globalDocUrl = null;
-      }
+    try {
+      const s = await api('GET', '/app-config', null, { silent: true });
+      this._globalDocUrl = (s?.doc_library_url || '').trim() || null;
+      this._cardView = !!s?.iso_card_slots_enabled;
+    } catch {
+      this._globalDocUrl = null;
+      this._cardView = false;
     }
     if (seq !== this._loadSeq) return;
 
@@ -692,8 +669,6 @@ const IsoDocs = {
       const savedSub = sessionStorage.getItem('iso_docs_main_sub');
       if (savedSub === 'contract' || savedSub === 'tender') this._mainSubTab = savedSub;
     } catch (e) { /* ignore */ }
-    this._cardView = this._readCardViewPref();
-
     b.subcontractors = this._sortScRows(b.subcontractors);
 
     this.syncLayoutUi();
@@ -738,7 +713,7 @@ const IsoDocs = {
       hint.textContent = '卡片模式：可拖放 PDF／圖片至槽位 · 上傳、填連結或點檔名預覽 · 換檔保留舊版 · 下方可展開寬表格檢視';
       hint.classList.remove('iso-docs-hint-warn');
     } else {
-      hint.textContent = '預設寬表格（舊版矩陣）· 於格內上傳／填連結 · 點檔名預覽 · 需要拖放可開「顯示卡片槽位」';
+      hint.textContent = '寬表格（舊版矩陣）· 格內上傳／填連結 · 點檔名預覽 · 需卡片拖放請由管理員於「系統設定」開啟';
       hint.classList.remove('iso-docs-hint-warn');
     }
   },

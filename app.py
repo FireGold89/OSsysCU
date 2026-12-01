@@ -563,6 +563,13 @@ def static_assets(filename):
 
 
 # ─── Settings API ───────────────────────────────────────────────────────
+def _setting_flag(key, default=False):
+    raw = (db.get_setting(key, '') or '').strip().lower()
+    if not raw:
+        return default
+    return raw in ('1', 'true', 'yes', 'on')
+
+
 @app.route('/api/settings', methods=['GET'])
 def get_settings():
     return resp({
@@ -573,6 +580,7 @@ def get_settings():
         'ocr_mode': db.get_setting('ocr_mode', 'auto'),
         'company_name': db.get_setting('company_name', 'Mepork Engineering Services Limited'),
         'doc_library_url': db.get_setting('doc_library_url', ''),
+        'iso_card_slots_enabled': _setting_flag('iso_card_slots_enabled'),
     })
 
 
@@ -634,6 +642,7 @@ def get_app_config():
     return resp({
         'doc_library_url': db.get_setting('doc_library_url', ''),
         'company_name': db.get_setting('company_name', 'Mepork Engineering Services Limited'),
+        'iso_card_slots_enabled': _setting_flag('iso_card_slots_enabled'),
     })
 
 

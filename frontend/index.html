@@ -868,12 +868,11 @@
                 <summary>📋 ISO 文件提交條件說明（依合約金額）</summary>
                 <div class="iso-rules-guide-body" id="isoDocsRulesGuideBody"></div>
               </details>
-              <div class="iso-display-toolbar">
+              <div class="iso-display-toolbar" id="isoDisplayToolbar" hidden>
                 <div class="iso-view-tabs pay-page-tabs proj-modal-tabs" id="isoViewTabs">
                   <button type="button" class="proj-tab active" id="isoTabMain" onclick="IsoDocs.setView('main')">📄 主合約</button>
                   <button type="button" class="proj-tab" id="isoTabSc" onclick="IsoDocs.setView('sc')">🏗 分判商</button>
                 </div>
-                <button type="button" class="btn btn-secondary btn-sm" id="isoCardViewBtn" onclick="IsoDocs.toggleCardView()">顯示卡片槽位（拖放）</button>
               </div>
               <div id="isoCardPanels" class="iso-card-panels" hidden>
                 <div id="isoMainPanel">
@@ -2170,6 +2169,16 @@
               <label for="settingCompany" class="form-label">公司名稱</label>
               <input type="text" class="form-input" id="settingCompany" placeholder="Mepork Engineering Services Limited">
             </div>
+
+            <hr class="divider">
+            <div class="section-title">界面與功能</div>
+            <label class="settings-check-row" for="settingIsoCardSlots">
+              <input type="checkbox" id="settingIsoCardSlots">
+              <span>
+                <strong>ISO 文件 — 顯示卡片槽位</strong>
+                <span class="settings-check-desc">預設僅寬表格（舊版矩陣）。開啟後 ISO 頁可切換卡片檢視並拖放上傳；變更後請重新開啟 ISO 頁。</span>
+              </span>
+            </label>
 
             <div style="display:flex;gap:10px;margin-top:8px">
               <button class="btn btn-primary" onclick="Settings.save()">💾 儲存設定</button>
