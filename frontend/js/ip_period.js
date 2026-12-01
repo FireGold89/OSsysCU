@@ -878,6 +878,8 @@ const IpPeriod = {
     let badges = '';
     if (m.matrix_source === 'payments') {
       badges += '<span class="badge badge-info" style="margin-left:8px">來源：付款登記匯總</span>';
+    } else if (m.matrix_source === 'mixed') {
+      badges += '<span class="badge badge-info" style="margin-left:8px">來源：Summary ＋ 付款登記補欄</span>';
     } else if (details.length) {
       badges += '<span class="badge badge-muted" style="margin-left:8px">來源：Summary</span>';
     }
@@ -890,6 +892,9 @@ const IpPeriod = {
       badges += '<span class="badge badge-warning" style="margin-left:6px">糧期合計 ≠ 付款登記</span>';
     } else if (details.length) {
       badges += '<span class="badge badge-success" style="margin-left:6px">糧期 = 登記</span>';
+    }
+    if ((m.rows || []).some((r) => r.unassigned_sub_ip)) {
+      badges += '<span class="badge badge-warning" style="margin-left:6px">含未指定 Sub-IP 付款</span>';
     }
     const byIpCls = this._matrixView === 'by-ip' ? 'btn-primary' : 'btn-secondary';
     const byScCls = this._matrixView === 'by-sc' ? 'btn-primary' : 'btn-secondary';

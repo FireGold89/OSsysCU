@@ -6147,16 +6147,21 @@ def get_ip_sc_drilldown(project_id, ip_no, sc_no):
     items = []
     for r in pay_rows:
         d = dict(r)
-        resolved = (infer_sub_ip_no(d.get('description'), d.get('sub_ip_no')) or '').upper()
-        if resolved != ip_key:
-            continue
+        resolved = infer_sub_ip_no(d.get('description'), d.get('sub_ip_no'))
+        if is_unassigned_sub_ip(ip_no):
+            if resolved:
+                continue
+        else:
+            if (resolved or '').upper() != ip_key:
+                continue
         items.append(d)
     if matrix_amt <= 0 and items:
         matrix_amt = sum(float(p.get('paid_amount') or 0) for p in items)
     records_total = sum(float(p.get('paid_amount') or 0) for p in items)
     diff = matrix_amt - records_total
+    display_ip = IP_SC_UNASSIGNED_ROW if is_unassigned_sub_ip(ip_no) else ip_key
     return {
-        'ip_no': ip_key,
+        'ip_no': display_ip,
         'sc_no': sc_key,
         'matrix_amount': matrix_amt,
         'records_total': records_total,
@@ -6196,6 +6201,22 @@ def get_interim_payment_sc_lines(project_id):
 
 _WHOLE_WORKS_IP_RE = re.compile(r'whole\s*works\s*ip\s*-\s*(\d+)', re.I)
 
+# 分包矩陣：付款登記未填 Sub-IP 且描述無法解析時歸入此行
+IP_SC_UNASSIGNED_ROW = '未指定 Sub-IP'
+
+
+def is_unassigned_sub_ip(ip_no):
+    return (ip_no or '').strip() == IP_SC_UNASSIGNED_ROW
+
+
+def _matrix_ip_sort_key(ip_no):
+    if is_unassigned_sub_ip(ip_no):
+        return (2, 0)
+    m = re.match(r'^IP[-\s]*(\d+)', (ip_no or '').strip(), re.I)
+    if m:
+        return (0, int(m.group(1)))
+    return (1, (ip_no or '').strip())
+
 
 def infer_sub_ip_no(description, sub_ip_no=None):
     """Sub-IP 空時從描述解析（Whole works IP - 01 → IP-01）"""
@@ -6215,7 +6236,7 @@ def infer_sub_ip_no(description, sub_ip_no=None):
 
 
 def build_sc_lines_from_payments(project_id):
-    """Summary 無 sc_lines 時，依付款登記 Sub-IP × 判項匯總已付金額（含描述解析）"""
+    """依付款登記 Sub-IP × 判項匯總已付金額；無 Sub-IP 歸入「未指定 Sub-IP」列。"""
     conn = get_conn()
     rows = conn.execute("""
         SELECT description, sub_ip_no, sc_no, paid_amount
@@ -6228,33 +6249,97 @@ def build_sc_lines_from_payments(project_id):
     """, (project_id,)).fetchall()
     conn.close()
     agg = {}
+    unassigned = {}
     for r in rows:
         ip_no = infer_sub_ip_no(r['description'], r['sub_ip_no'])
         sc_no = (r['sc_no'] or '').strip().upper()
-        if not ip_no or not sc_no:
+        if not sc_no:
             continue
-        ip_key = ip_no.upper()
-        agg[(ip_key, sc_no)] = agg.get((ip_key, sc_no), 0.0) + float(r['paid_amount'] or 0)
-    return [
+        amt = float(r['paid_amount'] or 0)
+        if not amt:
+            continue
+        if ip_no:
+            ip_key = ip_no.upper()
+            agg[(ip_key, sc_no)] = agg.get((ip_key, sc_no), 0.0) + amt
+        else:
+            unassigned[sc_no] = unassigned.get(sc_no, 0.0) + amt
+    lines = [
         {'ip_no': ip, 'sc_no': sc, 'amount': amt}
         for (ip, sc), amt in sorted(agg.items())
         if amt > 0
     ]
+    for sc, amt in sorted(unassigned.items()):
+        if amt > 0:
+            lines.append({
+                'ip_no': IP_SC_UNASSIGNED_ROW,
+                'sc_no': sc,
+                'amount': amt,
+            })
+    return lines
+
+
+def _merge_ip_sc_lines(summary_lines, pay_lines):
+    """Summary 與付款匯總合併：Summary 已有格子保留；付款補缺欄／缺期。"""
+    merged = {}
+    for ln in summary_lines or []:
+        ip = (ln.get('ip_no') or '').strip()
+        if not is_unassigned_sub_ip(ip):
+            ip = ip.upper()
+        sc = (ln.get('sc_no') or '').strip().upper()
+        amt = float(ln.get('amount') or 0)
+        if not ip or not sc or amt <= 0:
+            continue
+        merged[(ip, sc)] = merged.get((ip, sc), 0.0) + amt
+    for ln in pay_lines or []:
+        ip = (ln.get('ip_no') or '').strip()
+        if not is_unassigned_sub_ip(ip):
+            ip = ip.upper()
+        sc = (ln.get('sc_no') or '').strip().upper()
+        amt = float(ln.get('amount') or 0)
+        if not ip or not sc or amt <= 0:
+            continue
+        key = (ip, sc)
+        if key not in merged:
+            merged[key] = amt
+    return [
+        {'ip_no': ip, 'sc_no': sc, 'amount': amt}
+        for (ip, sc), amt in sorted(merged.items())
+        if amt > 0
+    ]
+
+
+def _sc_nos_with_payments(project_id):
+    conn = get_conn()
+    rows = conn.execute("""
+        SELECT DISTINCT UPPER(TRIM(sc_no)) AS sc_no
+        FROM payment_records
+        WHERE project_id=?
+          AND (revoked_at IS NULL OR revoked_at = '')
+          AND sc_no IS NOT NULL AND TRIM(sc_no) != ''
+          AND UPPER(TRIM(sc_no)) LIKE 'SC-%'
+          AND COALESCE(paid_amount, 0) > 0
+    """, (project_id,)).fetchall()
+    conn.close()
+    return {(r['sc_no'] or '').strip().upper() for r in rows if r['sc_no']}
 
 
 def build_ip_sc_matrix(project_id, ip_items=None, pay_lines=None):
     """分包糧期矩陣：columns + 每期各 SC 金額 + 分判商主檔對照"""
     if ip_items is None:
         ip_items = get_interim_payments(project_id)
-    lines = get_interim_payment_sc_lines(project_id)
-    line_total = sum(float(ln.get('amount') or 0) for ln in lines)
-    matrix_source = 'summary'
-    if (not lines or line_total <= 0) and ip_items:
-        if pay_lines is None:
-            pay_lines = build_sc_lines_from_payments(project_id)
-        if pay_lines:
-            lines = pay_lines
-            matrix_source = 'payments'
+    summary_lines = get_interim_payment_sc_lines(project_id)
+    summary_total = sum(float(ln.get('amount') or 0) for ln in summary_lines)
+    if pay_lines is None:
+        pay_lines = build_sc_lines_from_payments(project_id)
+    if summary_lines and summary_total > 0:
+        lines = _merge_ip_sc_lines(summary_lines, pay_lines)
+        matrix_source = 'mixed' if pay_lines else 'summary'
+    elif pay_lines:
+        lines = pay_lines
+        matrix_source = 'payments'
+    else:
+        lines = summary_lines
+        matrix_source = 'summary' if summary_lines else 'summary'
     if not lines and not ip_items:
         return {
             'columns': [], 'columns_detail': [], 'rows': [], 'column_totals': {},
@@ -6264,26 +6349,51 @@ def build_ip_sc_matrix(project_id, ip_items=None, pay_lines=None):
     sc_set = set()
     by_ip = {}
     for ln in lines:
-        ip_no = (ln['ip_no'] or '').upper()
-        sc_no = (ln['sc_no'] or '').upper()
+        raw_ip = (ln.get('ip_no') or '').strip()
+        ip_key = raw_ip if is_unassigned_sub_ip(raw_ip) else raw_ip.upper()
+        sc_no = (ln.get('sc_no') or '').strip().upper()
+        if not ip_key or not sc_no:
+            continue
         sc_set.add(sc_no)
-        by_ip.setdefault(ip_no, {})[sc_no] = ln['amount'] or 0
+        bucket = by_ip.setdefault(ip_key, {})
+        bucket[sc_no] = bucket.get(sc_no, 0.0) + float(ln.get('amount') or 0)
 
+    sc_set.update(_sc_nos_with_payments(project_id))
     columns = sorted(sc_set, key=lambda s: (s.replace('SC-', ''), s))
+    if not columns:
+        return {
+            'columns': [], 'columns_detail': [], 'rows': [], 'column_totals': {},
+            'matrix_source': matrix_source,
+        }
+
+    main_ips = [(it.get('ip_no') or '').strip().upper() for it in ip_items]
+    extra_ips = sorted(
+        (ip for ip in by_ip if ip not in main_ips),
+        key=_matrix_ip_sort_key,
+    )
+    ip_order = main_ips + extra_ips
+
     rows = []
     column_totals = {sc: 0.0 for sc in columns}
-    for it in ip_items:
-        ip_no = (it.get('ip_no') or '').upper()
-        cells = {sc: by_ip.get(ip_no, {}).get(sc, 0) for sc in columns}
-        row_total = it.get('subcon_paid') or sum(cells.values())
+    ip_meta = {(it.get('ip_no') or '').strip().upper(): it for it in ip_items}
+    for ip_no in ip_order:
+        cells = {sc: float(by_ip.get(ip_no, {}).get(sc) or 0) for sc in columns}
+        meta = ip_meta.get(ip_no, {})
+        row_total = meta.get('subcon_paid')
+        if row_total is None or (is_unassigned_sub_ip(ip_no) and float(row_total or 0) <= 0):
+            row_total = sum(cells.values())
+        else:
+            row_total = float(row_total)
         for sc, amt in cells.items():
             column_totals[sc] += amt or 0
+        row_ip = IP_SC_UNASSIGNED_ROW if is_unassigned_sub_ip(ip_no) else ip_no
         rows.append({
-            'ip_no': ip_no,
+            'ip_no': row_ip if is_unassigned_sub_ip(ip_no) else (meta.get('ip_no') or ip_no),
             'cells': cells,
             'total': row_total,
-            'subcon_paid_pct': it.get('subcon_paid_pct'),
-            'subcon_cert_date': it.get('subcon_cert_date'),
+            'subcon_paid_pct': meta.get('subcon_paid_pct'),
+            'subcon_cert_date': meta.get('subcon_cert_date'),
+            'unassigned_sub_ip': is_unassigned_sub_ip(ip_no),
         })
 
     conn = get_conn()
@@ -6487,9 +6597,8 @@ def _build_ip_period_full(project_id):
     if not project:
         return None
     items = get_interim_payments(project_id)
-    needs_pay = any(float(it.get('subcon_paid') or 0) <= 0 for it in items)
-    pay_lines = build_sc_lines_from_payments(project_id) if needs_pay else None
-    items = enrich_ip_subcon_from_payments(project_id, items, pay_lines or [])
+    pay_lines = build_sc_lines_from_payments(project_id)
+    items = enrich_ip_subcon_from_payments(project_id, items, pay_lines)
     sc_matrix = build_ip_sc_matrix(project_id, items, pay_lines)
     cols = sc_matrix.get('columns') or []
     if cols:

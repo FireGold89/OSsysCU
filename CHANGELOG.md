@@ -4,6 +4,11 @@
 
 ## [未發布]
 
+`APP_VERSION`: `v2-20261201-ip-sc-matrix-sync` · 分支 `v2/portfolio`
+
+### 變更
+- **分包糧期矩陣**：Summary 與付款登記合併補欄（例：文生 SC-004）；無 Sub-IP 的已付 SC 歸「未指定 Sub-IP」列，與登記總額對帳。
+
 `APP_VERSION`: `v2-20261201-iso-cards-setting` · 分支 `v2/portfolio`
 
 ### 變更
