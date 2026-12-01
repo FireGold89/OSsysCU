@@ -5872,6 +5872,21 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .iso-docs-hint-warn { color: var(--warning, #d97706); }
 
 /* ISO Sprint B — Tab / 卡片 / 拖放 */
+.iso-display-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+.iso-display-toolbar .iso-view-tabs { margin-bottom: 0; }
+.iso-display-toolbar #isoCardViewBtn.active {
+  border-color: var(--accent-border);
+  color: var(--accent-light);
+  background: var(--accent-glow);
+}
+.iso-card-panels { margin-bottom: 8px; }
 .iso-view-tabs { margin-bottom: 12px; }
 .iso-main-subtabs { margin-bottom: 14px; }
 .iso-main-meta {
@@ -6029,6 +6044,20 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   user-select: none;
 }
 .iso-table-fallback[open] summary { margin-bottom: 12px; }
+.iso-wide-wrap.iso-matrix-only {
+  margin-top: 4px;
+}
+.iso-wide-wrap.iso-matrix-only summary {
+  display: none;
+}
+.iso-wide-wrap.iso-matrix-only > .iso-wide-matrix {
+  margin-top: 0;
+}
+.iso-file-cell.iso-slot-flash {
+  outline: 2px solid var(--warning);
+  outline-offset: -1px;
+  animation: iso-slot-flash-pulse 0.9s ease-in-out 2;
+}
 
 /* ISO Sprint C — 連結 / 歷史版本 */
 .iso-empty-actions {

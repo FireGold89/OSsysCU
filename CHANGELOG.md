@@ -4,6 +4,11 @@
 
 ## [未發布]
 
+`APP_VERSION`: `v2-20261201-iso-matrix-default` · 分支 `v2/portfolio`
+
+### 變更
+- **ISO 文件**：預設只顯示寬表格（舊版矩陣）；卡片槽位改為按鈕開啟（偏好存 localStorage）。
+
 `APP_VERSION`: `v2-20261127-calc-sub-links` · 分支 `v2/portfolio`
 
 ### 變更

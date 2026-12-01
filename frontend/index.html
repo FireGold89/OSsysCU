@@ -868,28 +868,35 @@
                 <summary>📋 ISO 文件提交條件說明（依合約金額）</summary>
                 <div class="iso-rules-guide-body" id="isoDocsRulesGuideBody"></div>
               </details>
-              <div class="iso-view-tabs pay-page-tabs proj-modal-tabs" id="isoViewTabs">
-                <button type="button" class="proj-tab active" id="isoTabMain" onclick="IsoDocs.setView('main')">📄 主合約</button>
-                <button type="button" class="proj-tab" id="isoTabSc" onclick="IsoDocs.setView('sc')">🏗 分判商</button>
-              </div>
-              <div id="isoMainPanel">
-                <div class="iso-main-subtabs proj-modal-tabs" id="isoMainSubTabs">
-                  <button type="button" class="proj-tab active" id="isoSubTabContract" onclick="IsoDocs.setMainSubTab('contract')">合約文件</button>
-                  <button type="button" class="proj-tab" id="isoSubTabTender" onclick="IsoDocs.setMainSubTab('tender')">招標／會議</button>
+              <div class="iso-display-toolbar">
+                <div class="iso-view-tabs pay-page-tabs proj-modal-tabs" id="isoViewTabs">
+                  <button type="button" class="proj-tab active" id="isoTabMain" onclick="IsoDocs.setView('main')">📄 主合約</button>
+                  <button type="button" class="proj-tab" id="isoTabSc" onclick="IsoDocs.setView('sc')">🏗 分判商</button>
                 </div>
-                <div id="isoMainMeta" class="iso-main-meta"></div>
-                <div id="isoMainGrid" class="iso-slot-grid"></div>
+                <button type="button" class="btn btn-secondary btn-sm" id="isoCardViewBtn" onclick="IsoDocs.toggleCardView()">顯示卡片槽位（拖放）</button>
               </div>
-              <div id="isoScPanel" hidden>
-                <div id="isoScCards" class="iso-sc-cards"></div>
-              </div>
-              <details class="iso-table-fallback" id="isoTableFallback">
-                <summary>展開寬表格檢視（舊版矩陣）</summary>
-                <div class="table-wrap iso-docs-table-wrap">
-                  <table class="iso-docs-table" id="isoMainTable"></table>
+              <div id="isoCardPanels" class="iso-card-panels" hidden>
+                <div id="isoMainPanel">
+                  <div class="iso-main-subtabs proj-modal-tabs" id="isoMainSubTabs">
+                    <button type="button" class="proj-tab active" id="isoSubTabContract" onclick="IsoDocs.setMainSubTab('contract')">合約文件</button>
+                    <button type="button" class="proj-tab" id="isoSubTabTender" onclick="IsoDocs.setMainSubTab('tender')">招標／會議</button>
+                  </div>
+                  <div id="isoMainMeta" class="iso-main-meta"></div>
+                  <div id="isoMainGrid" class="iso-slot-grid"></div>
                 </div>
-                <div class="table-wrap iso-docs-table-wrap" style="margin-top:16px">
-                  <table class="iso-docs-table" id="isoScTable"></table>
+                <div id="isoScPanel" hidden>
+                  <div id="isoScCards" class="iso-sc-cards"></div>
+                </div>
+              </div>
+              <details class="iso-table-fallback iso-wide-wrap" id="isoTableFallback" open>
+                <summary id="isoWideSummary">展開寬表格檢視（舊版矩陣）</summary>
+                <div id="isoWideGrid" class="iso-wide-matrix">
+                  <div class="table-wrap iso-docs-table-wrap">
+                    <table class="iso-docs-table" id="isoMainTable"></table>
+                  </div>
+                  <div class="table-wrap iso-docs-table-wrap" style="margin-top:16px">
+                    <table class="iso-docs-table" id="isoScTable"></table>
+                  </div>
                 </div>
               </details>
             </div>

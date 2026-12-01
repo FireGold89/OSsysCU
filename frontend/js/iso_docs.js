@@ -13,6 +13,8 @@ const IsoDocs = {
   SC_BATCH: 8,
   _view: 'main',
   _mainSubTab: 'contract',
+  _cardView: false,
+  CARD_VIEW_KEY: 'iso_docs_card_view',
   _dragBound: false,
   _lastMissingItems: [],
 
@@ -214,6 +216,46 @@ const IsoDocs = {
       .map(c => this._mainColTier(c, amount));
   },
 
+  _readCardViewPref() {
+    try {
+      return localStorage.getItem(this.CARD_VIEW_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  },
+
+  toggleCardView() {
+    this._cardView = !this._cardView;
+    try {
+      localStorage.setItem(this.CARD_VIEW_KEY, this._cardView ? '1' : '0');
+    } catch (e) { /* ignore */ }
+    this.syncLayoutUi();
+    this._refreshIsoHint();
+  },
+
+  syncLayoutUi() {
+    const cardView = !!this._cardView;
+    const panels = document.getElementById('isoCardPanels');
+    const details = document.getElementById('isoTableFallback');
+    const tabs = document.getElementById('isoViewTabs');
+    if (panels) panels.hidden = !cardView;
+    if (tabs) tabs.hidden = !cardView;
+    if (details) {
+      details.classList.toggle('iso-matrix-only', !cardView);
+      if (!cardView) {
+        details.open = true;
+      }
+    }
+    const btn = document.getElementById('isoCardViewBtn');
+    if (btn) {
+      btn.textContent = cardView ? '隱藏卡片槽位' : '顯示卡片槽位（拖放）';
+      btn.classList.toggle('active', cardView);
+    }
+    if (cardView) {
+      this.setView(this._view);
+    }
+  },
+
   setView(view) {
     this._view = view === 'sc' ? 'sc' : 'main';
     try { sessionStorage.setItem('iso_docs_view', this._view); } catch (e) { /* ignore */ }
@@ -336,13 +378,23 @@ const IsoDocs = {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         let tile = null;
-        if (entry.kind === 'sc') {
+        if (this._cardView) {
+          if (entry.kind === 'sc') {
+            tile = document.querySelector(
+              `#isoScCards .iso-slot-tile[data-iso-scope="subcontractor"][data-iso-sc-id="${entry.scId}"][data-iso-slot="${entry.slot}"]`,
+            );
+          } else {
+            tile = document.querySelector(
+              `#isoMainGrid .iso-slot-tile[data-iso-slot="${entry.slot}"]`,
+            );
+          }
+        } else if (entry.kind === 'sc') {
           tile = document.querySelector(
-            `#isoScCards .iso-slot-tile[data-iso-scope="subcontractor"][data-iso-sc-id="${entry.scId}"][data-iso-slot="${entry.slot}"]`,
+            `#isoScTable td.iso-file-cell[data-iso-slot="${entry.slot}"][data-iso-sc-id="${entry.scId}"]`,
           );
         } else {
           tile = document.querySelector(
-            `#isoMainGrid .iso-slot-tile[data-iso-slot="${entry.slot}"]`,
+            `#isoMainTable td.iso-file-cell[data-iso-slot="${entry.slot}"]`,
           );
         }
         this._highlightTile(tile);
@@ -640,9 +692,11 @@ const IsoDocs = {
       const savedSub = sessionStorage.getItem('iso_docs_main_sub');
       if (savedSub === 'contract' || savedSub === 'tender') this._mainSubTab = savedSub;
     } catch (e) { /* ignore */ }
+    this._cardView = this._readCardViewPref();
 
     b.subcontractors = this._sortScRows(b.subcontractors);
 
+    this.syncLayoutUi();
     this._renderLibraryBar(b);
     this._renderProgress(b);
     this._renderTabBadges(b);
@@ -680,8 +734,11 @@ const IsoDocs = {
     } else if (b._scLoading) {
       hint.textContent = `分判附件載入中（${loaded}/${n}）· 點檔名才預覽或下載`;
       hint.classList.remove('iso-docs-hint-warn');
+    } else if (this._cardView) {
+      hint.textContent = '卡片模式：可拖放 PDF／圖片至槽位 · 上傳、填連結或點檔名預覽 · 換檔保留舊版 · 下方可展開寬表格檢視';
+      hint.classList.remove('iso-docs-hint-warn');
     } else {
-      hint.textContent = '可拖放 PDF／圖片到各槽位 · 上傳、填連結或點檔名預覽 · 換檔保留舊版 · 下方可展開寬表格檢視';
+      hint.textContent = '預設寬表格（舊版矩陣）· 於格內上傳／填連結 · 點檔名預覽 · 需要拖放可開「顯示卡片槽位」';
       hint.classList.remove('iso-docs-hint-warn');
     }
   },
@@ -853,7 +910,8 @@ const IsoDocs = {
         return this._tdSticky(col, suppAmt);
       }
       const file = b.main_files?.[col.slot];
-      return `<td class="iso-file-cell${pending}${this._fileCellClass(file, col)}">${this._fileCell('main', null, col.slot, file, b._filesPending, col.optional)}</td>`;
+      const slotAttr = col.slot ? ` data-iso-slot="${col.slot}" data-iso-scope="main"` : '';
+      return `<td class="iso-file-cell${pending}${this._fileCellClass(file, col)}"${slotAttr}>${this._fileCell('main', null, col.slot, file, b._filesPending, col.optional)}</td>`;
     }).join('');
 
     el.innerHTML = `${head}<tbody><tr>${cells}</tr></tbody>`;
@@ -934,7 +992,7 @@ const IsoDocs = {
         return '<td class="iso-file-cell iso-file-cell-na">—</td>';
       }
       const file = sc.files?.[col.slot];
-      return `<td class="iso-file-cell${pendingCls}${this._fileCellClass(file, col)}">${this._fileCell('subcontractor', sc.id, col.slot, file, pending, false)}</td>`;
+      return `<td class="iso-file-cell${pendingCls}${this._fileCellClass(file, col)}" data-iso-scope="subcontractor" data-iso-sc-id="${sc.id}" data-iso-slot="${col.slot}">${this._fileCell('subcontractor', sc.id, col.slot, file, pending, false)}</td>`;
     }).join('');
     return `<tr>${stickyCells}${fileCells}</tr>`;
   },
