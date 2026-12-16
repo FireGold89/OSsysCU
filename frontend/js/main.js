@@ -1704,6 +1704,10 @@ const Auth = {
       if (!area || !this.authRequired || !this.user) return;
       el.style.display = this.canSeeArea(area) ? '' : 'none';
     });
+    const engSec = document.querySelector('.nav-eng-section');
+    if (engSec && this.authRequired && this.user) {
+      engSec.style.display = this.canSeeArea('eng') ? '' : 'none';
+    }
     const importBtn = document.getElementById('navImportExcel');
     if (importBtn && this.authRequired && this.user) {
       importBtn.style.display = this.canEditArea('payments') ? '' : 'none';
@@ -2885,7 +2889,11 @@ const App = {
       page = 'payments';
     }
     if (page === 'sc-vo') page = 'sc-vo-reg';
-    if (page === 'eng-intake') return;
+    if (page === 'eng-intake' && typeof Auth !== 'undefined' && Auth.authRequired && Auth.user
+        && !Auth.canSeeArea('eng')) {
+      toast('沒有工程會簽權限', 'warning');
+      return;
+    }
     this._beginPageRequests();
     dismissContentLoading();
     this.currentPage = page;

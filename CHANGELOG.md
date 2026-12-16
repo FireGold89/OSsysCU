@@ -4,6 +4,18 @@
 
 ## [未發布]
 
+`APP_VERSION`: `v2-20261216-eng-signoff-nav` · 分支 `v2/portfolio`
+
+### 變更
+- **工程會簽**：側欄「項目登記·會簽出表」改回依權限顯示。管理員（全部權限）與工程部／QS（可看工程會簽）可見；行政／財務預設不可見。取消先前對所有人強制隱藏的攔截。
+
+`APP_VERSION`: `v2-20261207-qs-feedback-batch` · 分支 `v2/portfolio`
+
+### 變更
+- **ISO 文件**：子判項（如 SC-004.1）於 API／寬表獨立一行；**分判合約／判項儲存後自動出現**（讀取 `subcontractors`，無另建 ISO 列）；仍預設寬表格（卡片僅系統設定開啟）。
+- **分判付款**：簽訂分判合約 SC ≥ HK$300,000 新增時須中期糧款計算書（既有普通付款可編輯）；Prepared by 限 QS 五位。
+- **分包糧期矩陣**（上一版已上線）：Summary 與付款合併、未指定 Sub-IP 列。
+
 `APP_VERSION`: `v2-20261201-ip-sc-matrix-sync` · 分支 `v2/portfolio`
 
 ### 變更

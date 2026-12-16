@@ -643,6 +643,7 @@ def get_app_config():
         'doc_library_url': db.get_setting('doc_library_url', ''),
         'company_name': db.get_setting('company_name', 'Mepork Engineering Services Limited'),
         'iso_card_slots_enabled': _setting_flag('iso_card_slots_enabled'),
+        'interim_cert_prepared_by': db.interim_cert_prepared_by_for_api(),
     })
 
 

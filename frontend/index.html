@@ -159,9 +159,9 @@
         <span class="nav-icon">🚧</span><span class="nav-label">進行中項目</span>
       </div>
 
-      <!-- 工程部 · 項目登記·會簽出表暫時隱藏，待獨立工程系統 -->
-      <div class="nav-section-title sidebar-expand-only nav-eng-hidden" style="margin-top:12px" hidden>工程部</div>
-      <div class="nav-item" data-page="eng-intake" onclick="App.navigate('eng-intake')" title="項目登記·會簽出表" hidden>
+      <!-- 工程部 · 依權限顯示（管理員／工程部／QS 可看；行政／財務預設不可見） -->
+      <div class="nav-section-title sidebar-expand-only nav-eng-section" style="margin-top:12px">工程部</div>
+      <div class="nav-item" data-page="eng-intake" onclick="App.navigate('eng-intake')" title="項目登記·會簽出表">
         <span class="nav-icon">📝</span><span class="nav-label">項目登記·會簽出表</span>
       </div>
 
@@ -2277,6 +2277,7 @@
             承判商工程中期糧款計算書
           </label>
         </div>
+        <p class="form-hint" id="payTypeSubconHint" style="display:none;margin:6px 0 0"></p>
       </div>
       <div id="payNormalForm">
       <div class="section-title">基本資料</div>

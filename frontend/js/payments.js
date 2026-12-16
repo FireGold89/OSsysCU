@@ -399,6 +399,95 @@ const Payments = {
     sel.appendChild(legacy);
   },
 
+  _interimPreparedByOptions: null,
+
+  scRequiresInterimCert(sc) {
+    if (!sc) return false;
+    const scNo = (sc.sc_no || '').trim().toUpperCase();
+    if (scNo.startsWith('O-') || scNo.startsWith('M-')) return false;
+    if (!scNo.startsWith('SC-')) return false;
+    const amt = parseFloat(sc.contract_amount || sc.contract_sum || 0) || 0;
+    if (amt < 300000) return false;
+    if ((sc.sc_entry_type || '').toLowerCase() === 'contract') return true;
+    if ((sc.sub_contract_no || '').trim()) return true;
+    return false;
+  },
+
+  async _loadInterimPreparedByOptions() {
+    if (this._interimPreparedByOptions?.length) return this._interimPreparedByOptions;
+    try {
+      const cfg = await api('GET', '/app-config', null, { silent: true });
+      this._interimPreparedByOptions = cfg?.interim_cert_prepared_by || [];
+    } catch {
+      this._interimPreparedByOptions = [];
+    }
+    return this._interimPreparedByOptions;
+  },
+
+  _fillInterimPreparedBySelect(sel, { selectedName = '', allowLegacyCustom = false } = {}) {
+    if (!sel) return;
+    const opts = this._interimPreparedByOptions || [];
+    const norm = (s) => (s || '').trim().toLowerCase();
+    const want = norm(selectedName);
+    let html = '<option value="">— 選擇 Prepared by —</option>';
+    opts.forEach((o) => {
+      const val = (o.value || o.label || '').trim();
+      const label = (o.label || o.value || '').trim();
+      if (!val) return;
+      const picked = want && norm(val) === want;
+      html += `<option value="${escHtml(val)}"${picked ? ' selected' : ''}>${escHtml(label)}</option>`;
+    });
+    sel.innerHTML = html;
+    const customEl = document.getElementById('fIcPreparedByCustom');
+    if (want && !opts.some((o) => norm(o.value) === want)) {
+      if (allowLegacyCustom && selectedName) {
+        this._ensureIcPreparedByCustomOption(sel);
+        sel.value = '__custom__';
+        if (customEl) {
+          customEl.style.display = '';
+          customEl.value = selectedName;
+        }
+        return;
+      }
+    }
+    if (customEl) {
+      customEl.style.display = 'none';
+      customEl.value = '';
+    }
+    if (!sel.value && opts.length === 1) sel.value = opts[0].value;
+  },
+
+  _enforcePayTypeForSc(sc, { legacyNormal = false } = {}) {
+    const hint = document.getElementById('payTypeSubconHint');
+    const normalRadio = document.getElementById('payTypeNormal');
+    const req = this.scRequiresInterimCert(sc);
+    if (!req) {
+      if (normalRadio) normalRadio.disabled = false;
+      if (hint) {
+        hint.style.display = 'none';
+        hint.textContent = '';
+      }
+      return;
+    }
+    if (legacyNormal) {
+      if (normalRadio) normalRadio.disabled = false;
+      if (hint) {
+        hint.style.display = '';
+        hint.textContent = '此為既有普通付款列，可繼續編輯；新增請改用「中期糧款計算書」。';
+      }
+      return;
+    }
+    if (normalRadio) normalRadio.disabled = true;
+    if (this._getPayType() === 'normal') {
+      this._setPayType('interim_cert');
+      toast('此判項為簽訂分判合約（≥ HK$300,000），請用中期糧款計算書', 'warning');
+    }
+    if (hint) {
+      hint.style.display = '';
+      hint.textContent = '簽訂分判合約（≥ HK$300,000）須以「承判商工程中期糧款計算書」登記。';
+    }
+  },
+
   _getPayType() {
     return document.querySelector('input[name="payType"]:checked')?.value || 'normal';
   },
@@ -421,6 +510,10 @@ const Payments = {
 
   async onPayTypeChange() {
     const isInterim = this._getPayType() === 'interim_cert';
+    if (!isInterim && document.getElementById('payTypeNormal')?.disabled) {
+      this._setPayType('interim_cert');
+      return;
+    }
     const extras = document.getElementById('payInterimExtras');
     const saveBtn = document.getElementById('paySaveBtn');
     const nextBtn = document.getElementById('payNextBtn');
@@ -453,6 +546,9 @@ const Payments = {
       document.getElementById('fContractAmt').value = fmtInputNum(sc.contract_amount || 0);
       this.calcRemainder();
     }
+    const editingId = document.getElementById('payModalId')?.value;
+    const legacyNormal = !!editingId && this._getPayType() === 'normal';
+    this._enforcePayTypeForSc(sc, { legacyNormal });
   },
 
   calcRemainder() {
@@ -1091,46 +1187,15 @@ const Payments = {
   },
 
   async _applyInternalSignToForm(cert) {
-    await StaffRoster.load(true);
-    const p = App.currentProject;
+    await this._loadInterimPreparedByOptions();
     const isNew = cert == null;
     const storedName = (cert?.prepared_by || '').trim();
-    const picDefault = isNew ? (p?.person_in_charge || p?.qs_in_charge || '').trim() : '';
     const sel = document.getElementById('fIcPreparedBySelect');
-    const customEl = document.getElementById('fIcPreparedByCustom');
     if (sel) {
-      const pickName = storedName || picDefault;
-      StaffRoster.fillPersonSelect(sel, { selectedName: pickName });
-      if (pickName && !StaffRoster.findByName(pickName)) {
-        const esc = (s) => String(s).replace(/"/g, '&quot;');
-        if (![...sel.options].some((o) => o.value === pickName)) {
-          sel.insertAdjacentHTML(
-            'afterbegin',
-            `<option value="${esc(pickName)}">${escHtml(pickName)}（本項目）</option>`,
-          );
-        }
-      }
-      this._ensureIcPreparedByCustomOption(sel);
-      const inRoster = pickName && StaffRoster.findByName(pickName);
-      if (storedName && !inRoster) {
-        sel.value = '__custom__';
-        if (customEl) {
-          customEl.style.display = '';
-          customEl.value = storedName;
-        }
-      } else if (pickName && inRoster) {
-        sel.value = pickName;
-        if (customEl) {
-          customEl.style.display = 'none';
-          customEl.value = '';
-        }
-      } else {
-        sel.value = '';
-        if (customEl) {
-          customEl.style.display = 'none';
-          customEl.value = '';
-        }
-      }
+      this._fillInterimPreparedBySelect(sel, {
+        selectedName: storedName,
+        allowLegacyCustom: !!storedName,
+      });
     }
     const dateEl = document.getElementById('fIcSignatureDate');
     if (dateEl) {
@@ -1735,6 +1800,7 @@ const Payments = {
     }
     document.getElementById('fScNo').value = '';
     this.populateScSelect();
+    this._enforcePayTypeForSc(null);
     document.getElementById('payModal').classList.add('open');
     AmountInput.init(document.getElementById('payModal'));
     if (isCert) void this._applyInternalSignToForm(null);
@@ -1782,6 +1848,8 @@ const Payments = {
     document.getElementById('fRemark').value = r.remark || '';
     if (r.bc_to_sub) this._ensureBcOption(r.bc_to_sub);
     document.getElementById('fBcToSub').value = r.bc_to_sub || '';
+    const scRow = App.scList.find(s => s.sc_no === r.sc_no);
+    this._enforcePayTypeForSc(scRow, { legacyNormal: (r.payment_type || 'normal') === 'normal' });
     if (r.payment_type === 'interim_cert') {
       await this.ensureCertTemplates();
       const cert = typeof r.interim_cert === 'object' ? r.interim_cert : null;
@@ -1844,6 +1912,12 @@ const Payments = {
       pdf_path: null,
     };
     if (!data.project_id) { toast('請先選擇項目', 'warning'); return; }
+    const sc = App.scList.find(s => s.sc_no === data.sc_no);
+    if (!id && this.scRequiresInterimCert(sc)) {
+      toast('此判項須使用「新增中期糧款計算書」', 'warning');
+      this._setPayType('interim_cert');
+      return;
+    }
     if (await this._invoiceDuplicateBlocked(data.invoice_no, id || null)) return;
     try {
       if (id) {

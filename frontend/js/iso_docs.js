@@ -166,7 +166,7 @@ const IsoDocs = {
         <section class="iso-rules-section iso-rules-section-wide">
           <h4>分判商 · 依分判合約金額（每判項獨立計算）</h4>
           <ul class="iso-rules-tier-list">${scTierHtml}</ul>
-          <p class="iso-rules-foot">分判列表僅顯示 SC 類主判項（不含 M／O 物料及其他支出）；<strong>≥ HK$300,000</strong> 的判項排序優先。各判項只顯示該 tier 需提交之欄位。</p>
+          <p class="iso-rules-foot">於「分判合約／判項」儲存後會<strong>自動</strong>出現於此列表（無需另登記 ISO 列）。顯示 SC 類判項（含子判項如 SC-004.1，不含 M／O）；<strong>≥ HK$300,000</strong> 排序優先；各判項只顯示該 tier 需提交欄位。</p>
         </section>
       </div>
       <p class="iso-rules-legend"><span class="iso-rules-legend-req">必填</span> 缺件會計入 ISO 完成度 · <span class="iso-rules-legend-opt">選填</span> 可留空 · 可上傳 PDF／圖片或填 SharePoint 連結</p>`;
@@ -181,6 +181,15 @@ const IsoDocs = {
       if (aHi !== bHi) return aHi ? -1 : 1;
       return ba - aa;
     });
+  },
+
+  /** 分判商／合約登記變更後：若正在看本項目 ISO 頁，自動重載寬表 */
+  reloadIfActive(projectId) {
+    const pid = Number(projectId);
+    if (!pid || App.currentProject?.id !== pid) return;
+    const page = typeof App._getActivePage === 'function' ? App._getActivePage() : App.currentPage;
+    if (page !== 'iso-docs') return;
+    void this.load();
   },
 
   _mainContractAmount(source) {
@@ -469,9 +478,7 @@ const IsoDocs = {
       const scNo = (r.sc_no || '').trim().toUpperCase();
       if (scNo.startsWith('M-') || /^M\d/.test(scNo)) return false;
       if (scNo.startsWith('O-') || /^O\d/.test(scNo)) return false;
-      const parent = (r.parent_sc_no || '').trim().toUpperCase();
-      if (parent && parent !== scNo) return false;
-      return true;
+      return scNo.startsWith('SC-');
     });
   },
 
@@ -696,7 +703,7 @@ const IsoDocs = {
     if (filterNote) {
       if (!n) filterNote.textContent = '';
       else if (b._scLoading) filterNote.textContent = `分判附件載入中（${loaded}/${n}）`;
-      else filterNote.textContent = `分判顯示 SC 類主判項 ${n} 項 · ≥30萬優先 · 附件依合約金額自動顯示`;
+      else filterNote.textContent = `分判顯示 SC 類判項 ${n} 項（含子判項）· ≥30萬優先 · 附件依合約金額自動顯示`;
     }
     const hint = document.getElementById('isoDocsHint');
     if (!hint) return;

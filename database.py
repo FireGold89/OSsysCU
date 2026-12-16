@@ -3477,8 +3477,7 @@ def _iso_sc_rows_from_conn(conn, project_id):
             continue
         if sc_no.startswith('O-') or re.match(r'^O\d', sc_no):
             continue
-        parent = (d.get('parent_sc_no') or '').strip().upper()
-        if parent and parent != sc_no:
+        if not sc_no.startswith('SC-'):
             continue
         out.append(d)
     return out
@@ -4795,9 +4794,99 @@ def _apply_inferred_sub_ip(data):
             data['sub_ip_no'] = inferred
 
 
+SUBCON_INTERIM_MIN_AMOUNT = 300_000
+
+INTERIM_CERT_PREPARED_BY_OPTIONS = (
+    'Joseph Chung',
+    'Katie Puk',
+    'Aurora Zhu',
+    'Leo Zhang',
+    '黃子紋',
+)
+
+INTERIM_CERT_PREPARED_BY_LABELS = {
+    '黃子紋': 'Tiffany Wong（黃子紋）',
+}
+
+
+def interim_cert_prepared_by_for_api():
+    return [
+        {
+            'value': name,
+            'label': INTERIM_CERT_PREPARED_BY_LABELS.get(name, name),
+        }
+        for name in INTERIM_CERT_PREPARED_BY_OPTIONS
+    ]
+
+
+def _subcontractor_row_dict(row):
+    return dict(row) if row is not None else None
+
+
+def get_subcontractor_for_payment(project_id, sc_id=None, sc_no=None):
+    conn = get_conn()
+    row = None
+    if sc_id:
+        row = conn.execute(
+            "SELECT * FROM subcontractors WHERE id=? AND project_id=?",
+            (sc_id, project_id),
+        ).fetchone()
+    elif sc_no:
+        key = (sc_no or '').strip().upper()
+        row = conn.execute(
+            """
+            SELECT * FROM subcontractors
+            WHERE project_id=? AND UPPER(TRIM(sc_no))=?
+            """,
+            (project_id, key),
+        ).fetchone()
+    conn.close()
+    return _subcontractor_row_dict(row)
+
+
+def sc_requires_interim_cert_payment(sc_row):
+    """簽訂分判合約（≥30 萬、SC 判項；O/M 物料保險等除外）須用中期糧款計算書。"""
+    if not sc_row:
+        return False
+    sc_no = (sc_row.get('sc_no') or '').strip().upper()
+    if sc_no.startswith('O-') or sc_no.startswith('M-'):
+        return False
+    if not sc_no.startswith('SC-'):
+        return False
+    amt = float(sc_row.get('contract_amount') or sc_row.get('contract_sum') or 0)
+    if amt < SUBCON_INTERIM_MIN_AMOUNT:
+        return False
+    entry = (sc_row.get('sc_entry_type') or '').strip().lower()
+    if entry == 'contract':
+        return True
+    if (sc_row.get('sub_contract_no') or '').strip():
+        return True
+    return False
+
+
+def _validate_payment_type_for_subcon(project_id, data, existing=None):
+    ptype = (data.get('payment_type') or 'normal').strip()
+    if ptype == 'interim_cert':
+        return
+    if existing and (existing.get('payment_type') or 'normal') == 'normal':
+        return
+    sc = get_subcontractor_for_payment(
+        project_id,
+        data.get('sc_id'),
+        data.get('sc_no') or (existing or {}).get('sc_no'),
+    )
+    if sc_requires_interim_cert_payment(sc):
+        raise ValueError(
+            '此判項為簽訂分判合約（合約金額達 HK$300,000），'
+            '請使用「中期糧款計算書」登記，不可新增普通付款。'
+            '（既有普通付款列可繼續編輯。）'
+        )
+
+
 def create_payment(data):
     data.setdefault('payment_type', 'normal')
     data.setdefault('backcharge_amount', 0)
+    _validate_payment_type_for_subcon(data.get('project_id'), data)
     _apply_inferred_sub_ip(data)
     ensure_unique_payment_invoice(data.get('project_id'), data.get('invoice_no'))
     conn = get_conn()
@@ -4877,6 +4966,11 @@ def update_payment(payment_id, data):
     if existing['revoked_at']:
         conn.close()
         raise ValueError('已撤回的計算書不可修改')
+    _validate_payment_type_for_subcon(
+        existing['project_id'],
+        data,
+        existing=dict(existing),
+    )
     ensure_unique_payment_invoice(
         existing['project_id'],
         data.get('invoice_no'),

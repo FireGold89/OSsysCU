@@ -2541,6 +2541,7 @@ const SC = {
       await this.load();
       Payments.populateScFilter();
       OCR.populateScOptions();
+      if (typeof IsoDocs !== 'undefined') IsoDocs.reloadIfActive(p.id);
       if (App.currentPage === 'payments') Payments.setTab('sc');
     } catch (e) {}
   },

@@ -108,7 +108,9 @@ const LoadPerf = {
 
   notifyProjectMutated(projectId) {
     const pid = Number(projectId);
-    if (pid) this.invalidateProjectCaches(pid);
+    if (!pid) return;
+    this.invalidateProjectCaches(pid);
+    if (typeof IsoDocs !== 'undefined') IsoDocs.reloadIfActive(pid);
   },
 
   seedProjectSummary(projectId, summaryData) {
@@ -338,7 +340,15 @@ const LoadPerf = {
       this.invalidateStaffRosterCaches();
     }
     const pid = this._projectIdFromMutation(path, body, data);
-    if (pid) this.invalidateProjectCaches(pid);
+    if (!pid) return;
+    this.invalidateProjectCaches(pid);
+    const scListChanged =
+      /^\/subcontractors(\/|$)/.test(p)
+      || /^\/projects\/\d+\/subcontractors/.test(p)
+      || /^\/import\/(payment|excel)/.test(p);
+    if (scListChanged && typeof IsoDocs !== 'undefined') {
+      IsoDocs.reloadIfActive(pid);
+    }
   },
 
   scheduleIdle(fn, timeoutMs = this.DEFAULT_IDLE_TIMEOUT_MS) {
