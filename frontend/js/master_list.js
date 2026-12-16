@@ -404,6 +404,9 @@ const MasterList = {
         <td data-col="act">
           <div class="table-row-actions">
             <button type="button" class="btn btn-icon btn-secondary btn-sm" title="編輯" onclick="MasterList.openEdit(${r.id})">✏️</button>
+            ${typeof Auth === 'undefined' || !Auth.authRequired || !Auth.user || Auth.canSeeArea('eng')
+              ? `<button type="button" class="btn btn-icon btn-secondary btn-sm" title="加入會簽出表" onclick="MasterList.addToSignoff(${r.id})">📝</button>`
+              : ''}
             <button type="button" class="btn btn-icon btn-secondary btn-sm" title="配對項目" onclick="MasterList.openLink(${r.id})">🔗</button>
             ${r.project_id ? `<button type="button" class="btn btn-icon btn-secondary btn-sm" title="查 MS/C 登記表" onclick="MasterList.openScRegistryForRow(${r.id})">📋</button>` : ''}
             ${r.project_id ? `<button type="button" class="btn btn-icon btn-secondary btn-sm" title="解除配對" onclick="MasterList.unlink(${r.id})">🔓</button>` : ''}
@@ -1055,6 +1058,10 @@ const MasterList = {
   },
 
   async addToSignoff(rowId) {
+    if (typeof Auth !== 'undefined' && Auth.authRequired && Auth.user && !Auth.canSeeArea('eng')) {
+      toast('沒有工程會簽權限', 'warning');
+      return;
+    }
     if (typeof EngIntake === 'undefined') {
       toast('會簽模組未載入', 'error');
       return;

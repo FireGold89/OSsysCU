@@ -4,6 +4,11 @@
 
 ## [未發布]
 
+`APP_VERSION`: `v2-20261216-master-signoff-btn` · 分支 `v2/portfolio`
+
+### 變更
+- **Master List**：操作列加回「加入會簽出表」（📝）；單筆可由報價直接進入會簽編輯／出表，不必先上傳 NN1。僅有工程會簽權限者可見。
+
 `APP_VERSION`: `v2-20261216-eng-signoff-css` · 分支 `v2/portfolio`
 
 ### 修正
