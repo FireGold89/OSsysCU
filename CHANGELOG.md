@@ -4,6 +4,11 @@
 
 ## [未發布]
 
+`APP_VERSION`: `v2-20261216-eng-signoff-css` · 分支 `v2/portfolio`
+
+### 修正
+- **工程會簽側欄**：移除 CSS `display:none !important`（先前仍強制隱藏），管理員等有權限帳號可再見到「工程部 → 項目登記·會簽出表」。
+
 `APP_VERSION`: `v2-20261216-eng-signoff-nav` · 分支 `v2/portfolio`
 
 ### 變更
